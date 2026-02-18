@@ -1,0 +1,4 @@
+cleanup.sh
+.venv/
+.idea/
+.claude
