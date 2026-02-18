@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import argparse
+import os
 import shlex
 from plexapi.server import PlexServer
 
@@ -39,6 +40,23 @@ def media_info(media):
     return f"{height}p {codec} {bitrate}kbps {size_gb:.1f}GB"
 
 
+def find_move_target(keep, deletes):
+    """Find a directory to move the kept file into.
+
+    Only triggers when the kept file is outside /Video/ (e.g. in Download)
+    and a deleted file is inside /Video/. Moves the kept file to the
+    deleted file's /Video/ directory.
+    """
+    keep_file = keep.parts[0].file
+    if "/Video/" in keep_file:
+        return None
+    for m in deletes:
+        for p in m.parts:
+            if "/Video/" in p.file:
+                return os.path.dirname(p.file)
+    return None
+
+
 def main():
 
     parser = argparse.ArgumentParser(description="Generate Plex duplicate cleanup script")
@@ -74,24 +92,39 @@ def main():
         duplicates.append((movie, keep, deletes))
 
     total_deleted = sum(len(d) for _, _, d in duplicates)
+    saved_bytes = sum(
+        getattr(p, "size", 0) or 0
+        for _, _, deletes in duplicates
+        for m in deletes
+        for p in m.parts
+    )
+    saved_gb = saved_bytes / (1024 ** 3)
 
     if args.dry_run:
         for movie, keep, deletes in duplicates:
+            move_dir = find_move_target(keep, deletes)
             print(f"\n{movie.title} ({movie.year})")
             print(f"  keep:   [{media_info(keep)}] {keep.parts[0].file}")
             for m in deletes:
                 for p in m.parts:
                     print(f"  delete: [{media_info(m)}] {p.file}")
+            if move_dir:
+                print(f"  move:   -> {move_dir}/")
         print(f"\nTotal files to delete: {total_deleted}")
+        print(f"Space saved: {saved_gb:.1f} GB")
     else:
         lines = []
         for movie, keep, deletes in duplicates:
-            lines.append(f"# {movie.title} ({movie.year})")
+            move_dir = find_move_target(keep, deletes)
+            lines.append(f"echo {shlex.quote(f'{movie.title} ({movie.year})')}")
             for p in keep.parts:
                 lines.append(f'# keep: {shlex.quote(p.file)}')
             for m in deletes:
                 for p in m.parts:
                     lines.append(f'rm {shlex.quote(p.file)}')
+            if move_dir:
+                for p in keep.parts:
+                    lines.append(f'mv {shlex.quote(p.file)} {shlex.quote(move_dir)}/')
             lines.append("")
 
         with open(args.output, "w") as f:
@@ -100,6 +133,7 @@ def main():
 
         print(f"Script generated: {args.output}")
         print(f"Files to delete: {total_deleted}")
+        print(f"Space saved: {saved_gb:.1f} GB")
 
 
 if __name__ == "__main__":
