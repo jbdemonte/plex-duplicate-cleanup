@@ -16,9 +16,11 @@ This makes the process safe and fully under your control.
 -   Detect duplicate versions of movies in Plex
 -   Prefer higher quality automatically:
     -   Higher resolution (4K \> 1080p)
-    -   Higher bitrate
     -   HEVC / H.265 preferred over H.264
-    -   Larger file as fallback
+    -   Higher bitrate
+-   Auto-move kept files from Download into the Video library directory
+-   Show space saved after generation
+-   Echo progress (movie titles) when running the cleanup script
 -   Generate a NAS-compatible shell script
 -   Safe: manual execution only
 -   Works even if files are stored on a NAS or remote server
@@ -108,13 +110,20 @@ Example:
 #!/bin/bash
 set -e
 
-# The Matrix (1999)
+echo 'The Matrix (1999)'
 # keep: '/volume1/Video/Films/The Matrix (1999).mkv'
 rm '/volume1/Video/Films/The Matrix (1999)-1080p.mkv'
+
+echo 'Léon (1994)'
+# keep: '/volume1/Download/Films/Download/4K/Léon (1994) 4KLight x265.mkv'
+rm '/volume1/Video/Films/Action/Léon (1994).mkv'
+mv '/volume1/Download/Films/Download/4K/Léon (1994) 4KLight x265.mkv' '/volume1/Video/Films/Action'/
 ```
 
 The file marked `keep` is preserved.\
-All other versions are scheduled for deletion.
+All other versions are scheduled for deletion.\
+When a kept file is in Download and the deleted one is in Video,
+the kept file is automatically moved into the Video library directory.
 
 ------------------------------------------------------------------------
 
@@ -154,24 +163,22 @@ mv "file.mkv" /volume1/trash/
 Files are scored using the following priority:
 
 1.  Resolution (4K preferred)
-2.  Estimated bitrate (quality)
-3.  Video codec (HEVC preferred over H.264)
-4.  File size (fallback)
-
-This avoids keeping low-bitrate 4K files over higher-quality HD
-versions.
+2.  Video codec (HEVC preferred over H.264)
+3.  Bitrate (higher is better)
 
 ------------------------------------------------------------------------
 
 # Getting Your Plex Token
 
-Open Plex in your browser while logged in.
+Using the Plex Web App:
 
-Then visit:
-
-    http://YOUR_PLEX_IP:32400/?X-Plex-Token=XXXXXXXX
-
-Copy the token value.
+1.  Sign in to Plex Web
+2.  Open any item in your library (movie, show, etc.)
+3.  Click the **...** menu
+4.  Select **Get Info**
+5.  Click **View XML** at the bottom of the info panel
+6.  In the browser URL bar, find `X-Plex-Token=YOUR_TOKEN_HERE`
+7.  Copy the value after `X-Plex-Token=`
 
 ------------------------------------------------------------------------
 
